@@ -1,0 +1,17 @@
+venv/
+.venv/
+__pycache__/
+*.pyc
+models/*.zip
+data/matches/*.jsonl
+runs/
+models/*.txt
+models/*.json
+models/*.tmp
+models/arsenal/
+models/cover/
+models/hybrid/
+data/gamepad.json
+data/gamepad.tmp
+data/matches/*.sqlite3*
+data/matches/*.log

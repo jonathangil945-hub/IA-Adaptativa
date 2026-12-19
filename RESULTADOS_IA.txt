@@ -1,0 +1,203 @@
+SOUL AI | Evaluación de las IA adaptativas · 19 de diciembre de 2026
+========================================================================
+
+Los tres roles mejoraron su media en esta muestra. En duelo, el rival
+pasó de −0,156250 a −0,007292 y quedó cerca de cero. La compañera igualó
+la referencia en 29 de 48 escenarios. La horda mejoró en 17 y empeoró
+en 10, con una diferencia media de apenas +0,002875 puntos.
+
+PUNTUACIÓN MEDIA POR ROL
+Rol          Referencia      Activa      Cambio
+Rival         -0,156250   -0,007292   +0,148958
+Compañera      2,617354    2,626896   +0,009542
+Horda         -2,629771   -2,626896   +0,002875
+
+Cada rol busca aumentar su propia puntuación. La horda recibe la
+puntuación opuesta a la del equipo. Compara las columnas de una misma
+fila, ya que duelo y supervivencia usan criterios distintos.
+
+RESULTADOS POR ESCENARIO
+Cada símbolo representa un par de simulaciones con la misma semilla.
++ mejora    = empate    - retroceso                  Mejor Igual Peor
+
+Rival      +++++++++++++++++++=============----------------  19  13  16
+Compañera  ++++++++++++=============================-------  12  29   7
+Horda      +++++++++++++++++=====================----------  17  21  10
+
+FRECUENCIA DE MEJORA SOBRE LOS 48 ESCENARIOS
+Cada bloque representa un escenario con mayor puntuación.
+Rival      ███████████████████   39,6 %
+Compañera  ████████████          25,0 %
+Horda      █████████████████     35,4 %
+
+Estos porcentajes miden mejoras de puntuación, no victorias. La prueba
+compara 48 pares por rol (288 simulaciones en total). En cada par se
+desactiva únicamente la política evaluada para obtener la referencia.
+Las demás políticas se mantienen fijas. Una sola muestra no permite
+asegurar que las diferencias se repitan con otras semillas o personas.
+
+REPRODUCCIÓN
+.\venv\Scripts\python.exe -m ai.training.hybrid --benchmark --games 48 --seed 912619
+Datos en models/hybrid/benchmark-912619.json
+Rival      duel-0bacaca3460b480aa8f2423ddd7d351a.json
+Compañera  ally-cce66ce66395491f8e49fed8f1cfdb7b.json
+Horda      swarm-41b58c665c4e4762a5ab74f2d4c09ca0.json
+
+El comando usa los modelos activos en el momento de la ejecución.
+La compañera y la horda cambiaron de versión desde el informe anterior.
+También cambiaron las semillas, así que esta prueba no aísla el efecto
+de actualizar los modelos. Las 113 pruebas automatizadas pasaron.
+
+========================================================================
+ARCHIVO HISTÓRICO · 16 DE DICIEMBRE
+
+SOUL AI | Evolución y resultados de la inteligencia artificial adaptativa
+Informe del 16 de diciembre de 2026
+========================================================================
+
+RESUMEN
+
+Soul AI comenzó con un rival de duelo que seguía reglas fijas. Al cierre
+de esta evaluación, tres políticas tácticas aprendían por separado: el
+rival, la compañera y la horda de monstruos. Las tres obtuvieron una
+puntuación media superior a su referencia en la última prueba de cada rol.
+La mejora fue más clara para la compañera y más ajustada para la horda.
+
+El resultado más útil para el desarrollo fue un fallo del rival. Algunas
+maniobras aprendidas anulaban esquivas urgentes. La primera evaluación
+independiente reveló el problema y motivó un cambio en el orden de decisión.
+
+1. CÓMO EVOLUCIONÓ LA IA
+------------------------------------------------------------------------
+
+Primera etapa | Duelo por reglas
+El rival elegía entre acercarse, alejarse y moverse lateralmente según
+la distancia al jugador. El prototipo guardaba partidas en JSONL. El
+entrenamiento PPO se ejecutaba por separado y usaba un rival de reglas.
+
+Segunda etapa | Adaptación entre partidas
+El juego empezó a guardar observaciones, acciones y resultados en SQLite.
+El rival ajustaba su distancia según la frecuencia de disparo y movimiento
+del jugador. Se incorporaron entrenamiento en segundo plano, versiones
+de modelos y evaluación de candidatos antes de sustituir al rival activo.
+
+Tercera etapa | Cooperación y supervivencia
+La compañera empezó a comparar tácticas de escolta, exploración y defensa.
+El sistema UCB combina la prueba de variantes con el uso de las que ya
+funcionaron. La puntuación considera el progreso de la oleada, la salud de
+ambos héroes, las caídas, los rescates y el tiempo empleado. Antes de un
+rescate, la compañera estima si podrá sobrevivir hasta completarlo.
+
+Cuarta etapa | Imitación y aprendizaje por refuerzo
+Se extrajeron 6.341 ejemplos de movimiento de 40 duelos humanos. Se usaron
+como preferencias iniciales para las tres políticas. Para la horda se
+adaptaron a maniobras colectivas. No había grabaciones de jugadores
+controlando monstruos ni movimientos históricos del modo cooperativo.
+
+Cada política mantiene su propia tabla de valores Q. Cada 20 pasos elige
+una maniobra según la distancia, la vida visible y la línea de visión.
+Las reglas del juego conservan las decisiones urgentes de protección.
+Los resultados actualizan el valor de las decisiones tomadas.
+
+  Rival       Practica contra reglas y copias congeladas de otras políticas.
+  Compañera   Coordina el movimiento, protege al jugador y anticipa el
+              desplazamiento de los monstruos usando posiciones visibles.
+  Horda       Elige una formación común para perseguir, concentrar ataques,
+              mantener distancia o dividirse y flanquear.
+
+Los héroes y la horda reciben recompensas opuestas. Las partidas nuevas
+aportan ejemplos y resultados para entrenar candidatos. Una actualización
+puede rechazarse y la versión activa se conserva.
+
+2. VOLUMEN DE ENTRENAMIENTO
+------------------------------------------------------------------------
+
+Se ejecutaron 1.100 encuentros abreviados de práctica sin renderizado.
+La compañera y la horda participaron en los mismos encuentros cooperativos,
+por lo que cada uno se cuenta una sola vez.
+
+  Semilla de tanda       Duelo    Cooperativo    Total
+  112                      128            128      256
+  1307                     200            200      400
+  4132                       0            128      128
+  7631                       0             96       96
+  8542                       0            100      100
+  11965                    120              0      120
+  Total                    448            652    1.100
+
+El total excluye la selección de variantes, las evaluaciones y los pasos
+de PPO. Los encuentros duraron hasta 650 pasos de duelo o 540 pasos de
+cooperativo. En este último se simularon situaciones parciales de oleadas,
+incluidos rescates y equipos heridos.
+
+3. EVALUACIÓN INDEPENDIENTE
+------------------------------------------------------------------------
+
+Cada escenario se ejecutó dos veces con la misma semilla. Se desactivó
+únicamente la política táctica evaluada para obtener la referencia.
+Los demás agentes permanecieron fijos. Una media más alta es mejor.
+
+  Rol          Escenarios   Mejor  Igual  Peor   Referencia    Activa
+  Rival                64      35     10    19      -0,2395    0,1288
+  Compañera            48      23     14    11       2,3798    2,5090
+  Horda                48      21      9    18      -2,6628   -2,5090
+
+Mejor, igual y peor comparan la puntuación de cada par de simulaciones.
+Por ejemplo, la compañera mejoró en 23 escenarios, empató en 14 y empeoró
+en 11. Estas cifras no equivalen a victorias, empates y derrotas.
+
+En duelo se suman el resultado y la diferencia de vida dividida por 100.
+En cooperativo cuentan la vida del equipo, la del héroe más débil, las
+bajas de monstruos, los rescates, las caídas y el resultado. Para la horda
+se invierte el signo. Las medias solo son comparables dentro de cada fila.
+
+Corrección del rival de duelo
+En la primera evaluación (semilla 587002), el rival mejoró en 18 escenarios,
+empató en 3 y empeoró en 27. Su media fue -0,2998 frente a 0,1325 de la
+referencia. Se dio prioridad a las esquivas y se protegieron las acciones
+de escudo y recogida. La segunda evaluación (semilla 622803) produjo la
+fila de duelo de la tabla. Como cambiaron los escenarios, la diferencia
+entre las dos tandas no mide por sí sola el efecto de la corrección.
+
+4. CANDIDATO NEURONAL PPO
+------------------------------------------------------------------------
+
+El actor PPO imitó 5.446 muestras compatibles de duelos recientes y realizó
+8.192 pasos de refuerzo. Las victorias humanas tuvieron mayor peso en el
+muestreo. La evaluación incluyó seis partidas por tipo de rival.
+
+  Rival de evaluación          Referencia    Candidato PPO
+  Reglas                          -0,0025          -1,4917
+  Perfil humano simulado           1,4583           0,1050
+
+El candidato perdió puntuación en ambas pruebas y quedó archivado. El
+duelo mantuvo la política táctica híbrida. PPO usa una escala distinta
+para la diferencia de vida y se evalúa por separado.
+
+5. TRAZABILIDAD Y LÍMITES
+------------------------------------------------------------------------
+
+Versiones evaluadas
+  Rival       duel-0bacaca3460b480aa8f2423ddd7d351a.json
+  Compañera   ally-b0706529949c48d4886ab0903920695c.json
+  Horda       swarm-b477b2fb451b41359bbd64ca0639da4e.json
+  PPO         a49e3cfcd46343848cae9db2ae6b126f.zip (rechazado)
+
+Informes locales de referencia
+  models/hybrid/benchmark-587002.json
+  models/hybrid/benchmark-622803.json
+  models/cover/a49e3cfcd46343848cae9db2ae6b126f.json
+
+Estos modelos, informes y bases de datos están excluidos por .gitignore.
+Este documento conserva los resultados sin publicar partidas personales.
+Ejecutar una evaluación posterior usará las versiones activas de ese día.
+
+La última ejecución superó las 42 pruebas automatizadas. Se verificaron,
+entre otros aspectos, la imitación, las recompensas opuestas, el rescate,
+la coordinación, la persistencia y la recuperación de la cola de entrenamiento.
+
+Las evaluaciones fueron simuladas. Aún falta medir si el equipo alcanza
+oleadas más altas con personas reales y si las mejoras se mantienen frente
+a distintos estilos de juego. La siguiente comparación debería registrar
+la mediana de oleadas alcanzadas, los rescates completados y la tasa de
+victorias en duelos, conservando las mismas semillas y versiones de referencia.

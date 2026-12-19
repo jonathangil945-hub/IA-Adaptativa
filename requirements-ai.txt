@@ -1,0 +1,7 @@
+-r requirements.txt
+gymnasium
+stable-baselines3
+torch
+tensorboard
+pandas
+matplotlib
